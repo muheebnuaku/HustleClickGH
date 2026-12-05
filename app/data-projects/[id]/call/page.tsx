@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, Suspense } from "react";
+import { pingIncomingCall } from "@/lib/message-realtime";
 import { useParams, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { DashboardLayout } from "@/components/dashboard-layout";
@@ -999,6 +1000,8 @@ function CallPageInner() {
       if (!res.ok) throw new Error(data.message);
 
       callCodeRef.current = data.callCode;
+      // Ring the callee at once over Realtime (their browser no longer polls every 2 s).
+      if (data.targetUserId) pingIncomingCall(data.targetUserId);
       // Open the signaling channel now that we have the call code + token, then
       // flush any candidates gathered while the offer was being created/posted.
       startSignaling(data.callCode, data.signalToken ?? null, "initiator");

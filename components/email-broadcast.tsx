@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mail, Send, History, RefreshCw, ChevronDown, ChevronUp, CheckCircle2, XCircle, Loader2, Pause, Play, Save, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/page-kit";
+import { visibleInterval } from "@/lib/visible-interval";
 
 type Target = "all" | "verified" | "unverified" | "no_location" | "country" | "custom";
 
@@ -88,8 +89,7 @@ function QueueControls({ onChanged }: { onChanged: () => void }) {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 20_000);
-    return () => clearInterval(id);
+    return visibleInterval(load, 30_000);
   }, [load]);
 
   const act = async (body: unknown, done: string) => {
@@ -260,10 +260,10 @@ export function EmailBroadcast() {
       }
     };
     tick();
-    const id = setInterval(tick, 20_000);
+    const stop = visibleInterval(tick, 30_000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watch]);

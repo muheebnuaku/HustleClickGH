@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { visibleInterval } from "@/lib/visible-interval";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { AdminLayout } from "@/components/admin-layout";
@@ -226,11 +227,10 @@ export default function ActivityLogPage() {
     }
   }, [status, session, fetchLogs]);
 
-  // Auto-refresh every 5 seconds when enabled
+  // Auto-refresh every 15 seconds when enabled and the tab is visible
   useEffect(() => {
     if (!autoRefresh) return;
-    const id = setInterval(() => fetchLogs(page), 5000);
-    return () => clearInterval(id);
+    return visibleInterval(() => fetchLogs(page), 15_000);
   }, [autoRefresh, fetchLogs, page]);
 
   // Group logs by date for the timeline

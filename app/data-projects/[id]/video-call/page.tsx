@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
+import { pingIncomingCall } from "@/lib/message-realtime";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { uploadFile } from "@/lib/upload-file";
@@ -240,8 +241,10 @@ function VideoCallInner() {
         throw new Error(e.message || "Could not start call");
       }
 
-      const { callCode, targetUserName, signalToken } = await res.json();
+      const { callCode, targetUserName, signalToken, targetUserId } = await res.json();
       callCodeRef.current = callCode;
+      // Ring the callee at once over Realtime (their browser no longer polls every 2 s).
+      if (targetUserId) pingIncomingCall(targetUserId);
       setRemoteUserName(targetUserName || "");
 
       // Open the signaling channel now that we have the call code + token, then

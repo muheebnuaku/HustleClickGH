@@ -93,6 +93,7 @@ export async function POST(request: Request) {
       callCode: callSession.callCode,
       signalToken: callSession.id, // Realtime signaling channel name (see GET route)
       targetUserName: targetUser.fullName,
+      targetUserId: targetUser.id, // the caller pings this user's Realtime channel
     });
   } catch (error) {
     console.error("Create call error:", error);

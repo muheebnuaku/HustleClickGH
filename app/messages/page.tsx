@@ -14,6 +14,7 @@ import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Loader2, Send, Search, ArrowLeft, MessageCircle, PenSquare, Check, CheckCheck } from "lucide-react";
 import { PageSkeleton, SkeletonList } from "@/components/ui/page-kit";
+import { visibleInterval } from "@/lib/visible-interval";
 
 interface UserCard {
   id: string; userId: string; fullName: string; image?: string | null; verified?: boolean; online?: boolean;
@@ -120,8 +121,7 @@ function MessagesContent() {
   // Polling backstop for the open thread (covers no-Realtime + missed pings).
   useEffect(() => {
     if (!activeId) return;
-    const iv = setInterval(() => loadThread(activeId), 5000);
-    return () => clearInterval(iv);
+    return visibleInterval(() => loadThread(activeId), 10_000);
   }, [activeId, loadThread]);
 
   // Typing indicator: both participants join a per-conversation broadcast channel

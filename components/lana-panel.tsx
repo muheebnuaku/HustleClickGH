@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Bot, X, ShieldAlert, Send, Loader2, Check, Ban, Trash2, MessageCircle, ListChecks, ScanSearch } from "lucide-react";
+import { visibleInterval } from "@/lib/visible-interval";
 import { cn, formatDate } from "@/lib/utils";
 
 interface BasicUser {
@@ -164,11 +165,10 @@ export function LanaPanel() {
   useEffect(() => {
     fetchCases();
     pollBriefing();
-    const interval = setInterval(() => {
+    return visibleInterval(() => {
       fetchCases();
       pollBriefing();
-    }, 30_000);
-    return () => clearInterval(interval);
+    }, 60_000);
   }, [fetchCases, pollBriefing]);
 
   useEffect(() => {

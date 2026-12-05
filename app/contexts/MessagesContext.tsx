@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { userChannelName, type NewMessagePing } from "@/lib/message-realtime";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { visibleInterval } from "@/lib/visible-interval";
 
 interface MessagesContextType {
   unreadCount: number;
@@ -14,11 +15,17 @@ interface MessagesContextType {
   setActiveConversationId: (id: string | null) => void;
   /** Last incoming ping, for the thread + banner to react to. */
   lastPing: (NewMessagePing & { at: number }) | null;
+  /** Time of the last "you're being called" ping (drives IncomingCallListener). */
+  lastCallPing: number;
 }
 
 const MessagesContext = createContext<MessagesContextType | undefined>(undefined);
 
-const POLL_MS = 20000; // badge refresh when Realtime is unavailable / as a backstop
+// Badge backstop when Realtime is unavailable or a ping is missed. Realtime
+// pings refresh it instantly, so this can be slow; it pauses in hidden tabs.
+const POLL_MS = 60_000;
+// "Online" heartbeat; keep below lib/presence ONLINE_WINDOW_MS.
+const HEARTBEAT_MS = 120_000;
 
 export function MessagesProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -27,6 +34,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [lastPing, setLastPing] = useState<(NewMessagePing & { at: number }) | null>(null);
+  const [lastCallPing, setLastCallPing] = useState(0);
   const channelRef = useRef<RealtimeChannel | null>(null);
 
   const refreshUnread = useCallback(async () => {
@@ -45,11 +53,11 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     refreshUnread();
     const onFocus = () => refreshUnread();
     window.addEventListener("focus", onFocus);
-    const iv = setInterval(refreshUnread, POLL_MS);
-    return () => { window.removeEventListener("focus", onFocus); clearInterval(iv); };
+    const stop = visibleInterval(refreshUnread, POLL_MS);
+    return () => { window.removeEventListener("focus", onFocus); stop(); };
   }, [status, refreshUnread]);
 
-  // Heartbeat so others can see me as "online" (every 45s while the tab is visible).
+  // Heartbeat so others can see me as "online" (every 2 min while the tab is visible).
   useEffect(() => {
     if (status !== "authenticated") return;
     const beat = () => {
@@ -58,9 +66,9 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
       }
     };
     beat();
-    const iv = setInterval(beat, 45000);
+    const stop = visibleInterval(beat, HEARTBEAT_MS);
     window.addEventListener("focus", beat);
-    return () => { clearInterval(iv); window.removeEventListener("focus", beat); };
+    return () => { stop(); window.removeEventListener("focus", beat); };
   }, [status]);
 
   // Subscribe to my personal channel for instant new-message pings.
@@ -76,6 +84,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
         setLastPing({ ...(payload as NewMessagePing), at: Date.now() });
         refreshUnread();
       })
+      .on("broadcast", { event: "incoming-call" }, () => setLastCallPing(Date.now()))
       .subscribe();
     channelRef.current = channel;
     return () => {
@@ -87,7 +96,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <MessagesContext.Provider
-      value={{ unreadCount, refreshUnread, activeConversationId, setActiveConversationId, lastPing }}
+      value={{ unreadCount, refreshUnread, activeConversationId, setActiveConversationId, lastPing, lastCallPing }}
     >
       {children}
     </MessagesContext.Provider>

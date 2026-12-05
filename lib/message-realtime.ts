@@ -26,6 +26,19 @@ export function userChannelName(userId: string): string {
 
 /** Fire a one-shot "new-message" ping to a recipient's personal channel. */
 export function pingNewMessage(recipientId: string, payload: NewMessagePing): void {
+  pingUser(recipientId, "new-message", payload);
+}
+
+/**
+ * Tell someone they're being called, so their browser checks at once instead
+ * of polling every few seconds. Carries no call data: the listener re-fetches
+ * the incoming call from the authenticated API.
+ */
+export function pingIncomingCall(recipientId: string): void {
+  pingUser(recipientId, "incoming-call", {});
+}
+
+function pingUser(recipientId: string, event: string, payload: object): void {
   const client = getSupabaseBrowser();
   if (!client) return; // Realtime not configured — recipient relies on poll + web-push
   const channel = client.channel(userChannelName(recipientId), {
@@ -33,7 +46,7 @@ export function pingNewMessage(recipientId: string, payload: NewMessagePing): vo
   });
   channel.subscribe((status) => {
     if (status === "SUBSCRIBED") {
-      channel.send({ type: "broadcast", event: "new-message", payload });
+      channel.send({ type: "broadcast", event, payload });
       // Leave shortly after so we don't linger on someone else's channel.
       setTimeout(() => {
         channel.unsubscribe().catch(() => {});

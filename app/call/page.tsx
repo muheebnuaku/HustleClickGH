@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, Suspense } from "react";
+import { pingIncomingCall } from "@/lib/message-realtime";
+import { visibleInterval } from "@/lib/visible-interval";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -362,9 +364,11 @@ function LiveCallInner() {
     };
 
     checkCallExists();
-    // Re-check every 1 second to see if the other person hung up
-    const interval = setInterval(checkCallExists, 1000);
-    return () => clearInterval(interval);
+    // Re-check every 5 s (visible tabs only) whether the call can be rejoined,
+    // and stop after 10 minutes on the ended screen.
+    const stop = visibleInterval(checkCallExists, 5000);
+    const giveUp = setTimeout(stop, 10 * 60_000);
+    return () => { stop(); clearTimeout(giveUp); };
   }, [phase]);
 
   // ── Keyboard refresh block ─────────────────────────────────────────────────
@@ -810,6 +814,8 @@ function LiveCallInner() {
       if (!res.ok) throw new Error(data.message);
 
       callCodeRef.current = data.callCode;
+      // Ring the callee at once over Realtime (their browser no longer polls every 2 s).
+      if (data.targetUserId) pingIncomingCall(data.targetUserId);
       startSignaling(data.callCode, data.signalToken ?? null, "initiator");
       flushLocalIce();
       setOtherName(data.targetUserName || "");

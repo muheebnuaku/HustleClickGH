@@ -5,6 +5,8 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Phone, PhoneOff, User, Video } from "lucide-react";
+import { useMessages } from "@/app/contexts/MessagesContext";
+import { visibleInterval } from "@/lib/visible-interval";
 
 interface IncomingCallData {
   callCode: string;
@@ -19,6 +21,7 @@ interface IncomingCallData {
 export function IncomingCallListener() {
   const { status } = useSession();
   const router = useRouter();
+  const { lastCallPing } = useMessages();
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
   const [isDeclining, setIsDeclining] = useState(false);
@@ -59,14 +62,21 @@ export function IncomingCallListener() {
     // Check immediately
     checkForIncomingCalls();
 
-    // Poll every 2 seconds
-    const interval = setInterval(checkForIncomingCalls, 2000);
+    // The caller's browser pings us over Realtime (see lastCallPing below), so
+    // this is only a backstop for missed pings. It used to poll every 2 s in
+    // every tab, which was most of the site's serverless CPU.
+    const stop = visibleInterval(checkForIncomingCalls, 20_000);
 
     return () => {
-      clearInterval(interval);
+      stop();
       audio?.pause();
     };
   }, [status, checkForIncomingCalls, audio]);
+
+  // Instant check when a caller pings us.
+  useEffect(() => {
+    if (lastCallPing) checkForIncomingCalls();
+  }, [lastCallPing, checkForIncomingCalls]);
 
   const handleAccept = async () => {
     if (!incomingCall) return;
