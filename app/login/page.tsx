@@ -11,10 +11,10 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConsentAgreement } from "@/components/consent-agreement";
-import { ID_TYPES } from "@/lib/constants";
+import { ID_TYPES, SITE_CONFIG } from "@/lib/constants";
 import { LocationFields, dialPrefix, isBarePrefix } from "@/components/location-fields";
 import { startAuthentication } from "@simplewebauthn/browser";
-import { LogIn, Eye, EyeOff, Sparkles, ArrowLeft, ArrowRight, CheckCircle2, UserPlus, Gift, Wallet, TrendingUp, Users, Home, Mail, PartyPopper, Fingerprint } from "lucide-react";
+import { LogIn, Eye, EyeOff, Sparkles, ArrowLeft, ArrowRight, CheckCircle2, UserPlus, Gift, Wallet, TrendingUp, Users, Home, Mail, PartyPopper, Fingerprint, PauseCircle } from "lucide-react";
 
 const loginSchema = z.object({
   userId: z.string().min(1, "User ID is required"),
@@ -64,6 +64,14 @@ export default function AuthPage() {
   const [bioLoading, setBioLoading] = useState(false);
   // Apple sign-in is offered only when the server has it configured.
   const [hasApple, setHasApple] = useState(false);
+  // Admins can pause sign-ups; then the register side shows their message instead of the form.
+  const [registrationClosed, setRegistrationClosed] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/registration-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && !d.open && setRegistrationClosed(d.message || "We're not taking new registrations at the moment."))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     getProviders().then((p) => setHasApple(!!p?.apple)).catch(() => {});
   }, []);
@@ -97,7 +105,7 @@ export default function AuthPage() {
       registerForm.setValue("referralId", ref);
       try { localStorage.setItem("hc_ref", ref); } catch {}
     }
-    if (ref || params.get("register")) setIsFlipped(true);
+    if (ref || params.get("register") || params.get("registration") === "closed") setIsFlipped(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -210,6 +218,10 @@ export default function AuthPage() {
       const result = await response.json();
 
       if (!response.ok) {
+        if (result.registrationClosed) {
+          setRegistrationClosed(result.message);
+          return;
+        }
         throw new Error(result.message || "Registration failed");
       }
 
@@ -525,6 +537,25 @@ export default function AuthPage() {
                     </p>
                   </div>
 
+                  {registrationClosed ? (
+                    <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center dark:border-amber-900 dark:bg-amber-950/30">
+                      <PauseCircle size={36} className="mx-auto text-amber-500" />
+                      <h3 className="text-lg font-semibold text-foreground">Registrations are paused</h3>
+                      <p className="text-sm text-zinc-700 dark:text-zinc-300 whitespace-pre-line">{registrationClosed}</p>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+                        <a href={SITE_CONFIG.contact.whatsappGroup} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+                          Join our WhatsApp community
+                        </a>
+                        <Link href="/blog" className="inline-flex items-center justify-center rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-foreground hover:bg-white dark:border-zinc-700 dark:hover:bg-zinc-900">
+                          See updates
+                        </Link>
+                      </div>
+                      <button type="button" onClick={flipToLogin} className="text-sm font-semibold text-green-600 hover:text-green-700">
+                        Already have an account? Sign in
+                      </button>
+                    </div>
+                  ) : (
                   <form onSubmit={registerForm.handleSubmit(handleRegister)} className="space-y-3">
                     {error && isFlipped && (
                       <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-xl text-sm border border-red-200 dark:border-red-800">
@@ -758,6 +789,7 @@ export default function AuthPage() {
                       )}
                     </div>
                   </form>
+                  )}
 
                   <p className="text-[10px] text-zinc-500 text-center">
                     By signing up, you agree to our{" "}

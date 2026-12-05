@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import AppleProvider from "next-auth/providers/apple";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { getRegistrationSettings } from "@/lib/registration";
 import { logActivity } from "@/lib/activity-log";
 import { CONSENT_VERSION } from "@/lib/legal";
 import { verifyAuthToken } from "@/lib/webauthn";
@@ -161,6 +162,8 @@ export const authOptions: NextAuthOptions = {
           });
 
           if (!existingUser) {
+            // Sign-ups paused by an admin: don't create the account; explain on the login page.
+            if (!(await getRegistrationSettings()).open) return "/login?registration=closed";
             // Create new user for OAuth — always generate a personal call code
             const userId = await generateUserId();
             const personalCallCode = await generatePersonalCallCode();

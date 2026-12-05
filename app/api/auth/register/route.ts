@@ -12,6 +12,7 @@ import { evaluateRegistration } from "@/lib/lana";
 import { domainCanReceiveMail } from "@/lib/email-domain-check";
 import { looksLikeGibberishName, looksLikeGibberishEmail, checkRegistrationVelocity, velocityWorthFlagging } from "@/lib/registration-guard";
 import { flagRegistrationVelocity } from "@/lib/lana";
+import { getRegistrationSettings } from "@/lib/registration";
 
 async function generateUserId(): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -41,6 +42,12 @@ function generatePersonalCallCode(): string {
 
 export async function POST(request: Request) {
   try {
+    // Admins can pause sign-ups (Users page); refuse before doing any work.
+    const registration = await getRegistrationSettings();
+    if (!registration.open) {
+      return NextResponse.json({ message: registration.message, registrationClosed: true }, { status: 403 });
+    }
+
     const body = await request.json();
     const {
       fullName,

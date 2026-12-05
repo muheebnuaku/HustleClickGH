@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { AdminLayout } from "@/components/admin-layout";
 import { PageHeader, StatCard, Panel, Segmented, EmptyState, PageSkeleton } from "@/components/admin/admin-ui";
+import { RegistrationSwitch } from "@/components/admin/registration-switch";
 import { UserDrawer } from "@/components/admin/user-drawer";
 import { leaderLabel } from "@/lib/leader-label";
 import { Button } from "@/components/ui/button";
@@ -376,6 +377,8 @@ export default function AdminUsersPage() {
             </Button>
           }
         />
+
+        <RegistrationSwitch />
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
