@@ -29,6 +29,15 @@ export const metadata: Metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   applicationName: "HustleClickGH",
+  // iPhone "Add to Home Screen": opens full screen, named HustleClickGH,
+  // dark status bar to match the app colour. Web push on iPhone (iOS 16.4+)
+  // only works once the site is added to the home screen this way.
+  appleWebApp: {
+    capable: true,
+    title: "HustleClickGH",
+    statusBarStyle: "black",
+  },
+  formatDetection: { telephone: false },
   openGraph: {
     type: "website",
     siteName: "HustleClickGH",

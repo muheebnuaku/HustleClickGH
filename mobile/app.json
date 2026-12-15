@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "HustleClickGH",
+    "slug": "hustleclickgh",
+    "scheme": "hustleclickgh",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#00112d",
+    "ios": {
+      "bundleIdentifier": "com.hustleclickgh.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "NSCameraUsageDescription": "HustleClickGH uses your camera for photo and video tasks you choose to take part in.",
+        "NSMicrophoneUsageDescription": "HustleClickGH uses your microphone to record voice tasks and for calls with the team.",
+        "NSPhotoLibraryUsageDescription": "HustleClickGH lets you pick photos or files to upload, such as payment receipts.",
+        "NSLocationWhenInUseUsageDescription": "HustleClickGH uses your location to show tasks available in your area.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.hustleclickgh.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#00112d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#00112d"
+        }
+      ],
+      "expo-web-browser"
+    ]
+  }
+}
