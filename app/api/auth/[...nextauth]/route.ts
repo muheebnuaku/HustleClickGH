@@ -269,8 +269,9 @@ export const authOptions: NextAuthOptions = {
 
       // Periodically re-check suspension AND role so middleware (which reads the
       // JWT) reflects an admin suspending someone or granting/revoking manager
-      // AFTER they logged in. Throttled to ~30s.
-      if (!user && token.id && (typeof token.statusAt !== "number" || Date.now() - token.statusAt > 30000)) {
+      // AFTER they logged in. Throttled to 5 min: every check is a database read
+      // inside a serverless call, and those were a real share of the CPU bill.
+      if (!user && token.id && (typeof token.statusAt !== "number" || Date.now() - token.statusAt > 5 * 60_000)) {
         const dbUser = await prisma.user.findUnique({ where: { id: token.id as string }, select: { status: true, role: true } });
         token.status = dbUser?.status ?? "suspended";
         if (dbUser?.role) token.role = dbUser.role;
