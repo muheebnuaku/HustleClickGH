@@ -1,0 +1,11 @@
+# Build outputs and local machine files: never commit these.
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+.gradle/
+build/
+app/build/
+local.properties
+manifest-checksum.txt
