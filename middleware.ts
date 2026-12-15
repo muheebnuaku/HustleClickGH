@@ -42,6 +42,10 @@ export async function middleware(request: NextRequest) {
     path === "/offline.html" ||
     path === "/.well-known/assetlinks.json" ||
     path === "/api/assetlinks" ||
+    // Phone-app Google sign-in hand-off (each route checks the session itself).
+    path === "/app-login" ||
+    path === "/app-login/complete" ||
+    path === "/api/app/handoff" ||
     // Paystack calls this server-to-server; the route checks the HMAC signature.
     path === "/api/webhooks/paystack" ||
     // Biometric sign-in happens before authentication, so these must be public

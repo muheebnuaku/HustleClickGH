@@ -4,16 +4,15 @@
 // every web release reaches the app instantly with no store review. Native
 // parts: splash screen, offline screen, Android back button, camera / mic /
 // location permissions, pull-to-refresh, and opening outside links in the
-// phone's browser.
-//
-// Known limit: Google blocks its sign-in page inside embedded WebViews, so
-// "Continue with Google" shows a message asking for email + password. Native
-// Google sign-in needs the token API from Phase 3 of the mobile plan.
+// phone's browser, native push notifications (src/push.ts) and Google
+// sign-in through the phone's browser (src/googleSignIn.ts, because Google
+// blocks its sign-in page inside WebViews).
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   BackHandler,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -23,15 +22,18 @@ import {
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as WebBrowser from "expo-web-browser";
+import * as Notifications from "expo-notifications";
 import NetInfo from "@react-native-community/netinfo";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView as RNWebView, type WebViewNavigation } from "react-native-webview";
 import type { WebViewProps } from "react-native-webview/lib/WebView";
-import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
+import type { ShouldStartLoadRequest, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
+import { getPushToken, injectRegisterScript, urlFromResponse } from "./src/push";
+import { googleSignIn } from "./src/googleSignIn";
 
 // The package types WebView as a plain function component, which React 19's
 // types refuse a ref on. It does forward the ref at runtime; type that here.
-type WebViewHandle = { goBack(): void; reload(): void };
+type WebViewHandle = { goBack(): void; reload(): void; injectJavaScript(js: string): void };
 const WebView = RNWebView as unknown as React.ComponentType<WebViewProps & { ref?: React.Ref<WebViewHandle> }>;
 
 const SITE = "https://www.hustleclickgh.com";
@@ -53,6 +55,32 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [startUrl] = useState(() => {
+    // Opened by tapping a notification while the app was closed.
+    const fromTap = urlFromResponse(Notifications.getLastNotificationResponse());
+    return fromTap ? SITE + fromTap : START_URL;
+  });
+  const pushToken = useRef<string | null>(null);
+  const pushRegistered = useRef(false);
+  const signingIn = useRef(false);
+  const currentUrl = useRef("");
+
+  const openInWebView = useCallback((url: string) => {
+    webRef.current?.injectJavaScript(`window.location.replace(${JSON.stringify(url)}); true;`);
+  }, []);
+
+  // Push: get this phone's token once; open the right page when a
+  // notification is tapped while the app is running.
+  useEffect(() => {
+    getPushToken().then((t) => {
+      pushToken.current = t;
+    });
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      const path = urlFromResponse(res);
+      if (path) openInWebView(SITE + path);
+    });
+    return () => sub.remove();
+  }, [openInWebView]);
 
   // Android hardware back button walks back through web pages first.
   useEffect(() => {
@@ -81,25 +109,56 @@ export default function App() {
     const { url } = req;
     if (url.startsWith("about:") || url.startsWith("blob:") || url.startsWith("data:")) return true;
     if (/^(tel|mailto|sms|whatsapp|intent):/i.test(url)) {
-      WebBrowser.openBrowserAsync(url).catch(() => {});
+      Linking.openURL(url).catch(() => {});
       return false;
     }
     const host = hostOf(url);
     if (IN_APP_HOSTS.includes(host)) return true;
     if (GOOGLE_SIGN_IN_HOSTS.includes(host)) {
-      Alert.alert(
-        "Use email and password",
-        "Google sign-in isn't available inside the app yet. Please sign in with your email and password.",
-      );
+      if (!signingIn.current) {
+        signingIn.current = true;
+        googleSignIn(SITE)
+          .then((finishUrl) => {
+            if (finishUrl) openInWebView(finishUrl);
+          })
+          .catch(() => Alert.alert("Google sign-in failed", "Please try again, or use your email and password."))
+          .finally(() => {
+            signingIn.current = false;
+          });
+      }
       return false;
     }
     // Subresource frames (embeds) load normally; only top-level links leave.
     if (req.isTopFrame === false) return true;
     WebBrowser.openBrowserAsync(url).catch(() => {});
     return false;
+  }, [openInWebView]);
+
+  // After each page load, hand the push token to the site until it's accepted
+  // (it needs a signed-in session, so the first try before login gets a 401).
+  const onLoadEnd = useCallback(() => {
+    setLoading(false);
+    SplashScreen.hideAsync().catch(() => {});
+    // Only on our own pages (Paystack checkout also loads in the app).
+    const onOurSite = hostOf(currentUrl.current).endsWith("hustleclickgh.com");
+    if (onOurSite && pushToken.current && !pushRegistered.current) {
+      webRef.current?.injectJavaScript(injectRegisterScript(pushToken.current));
+    }
   }, []);
 
-  const onNav = useCallback((nav: WebViewNavigation) => setCanGoBack(nav.canGoBack), []);
+  const onMessage = useCallback((e: WebViewMessageEvent) => {
+    try {
+      const msg = JSON.parse(e.nativeEvent.data);
+      if (msg?.type === "push-registered" && msg.ok) pushRegistered.current = true;
+    } catch {
+      // not ours
+    }
+  }, []);
+
+  const onNav = useCallback((nav: WebViewNavigation) => {
+    currentUrl.current = nav.url;
+    setCanGoBack(nav.canGoBack);
+  }, []);
 
   return (
     <SafeAreaProvider>
@@ -125,15 +184,13 @@ export default function App() {
         <WebView
           ref={webRef}
           style={[styles.web, offline && styles.hidden]}
-          source={{ uri: START_URL }}
+          source={{ uri: startUrl }}
           applicationNameForUserAgent={`HustleClickGHApp/1.0 (${Platform.OS})`}
           originWhitelist={["https://*", "about:*", "blob:*", "data:*"]}
           onShouldStartLoadWithRequest={onShouldStart}
           onNavigationStateChange={onNav}
-          onLoadEnd={() => {
-            setLoading(false);
-            SplashScreen.hideAsync().catch(() => {});
-          }}
+          onLoadEnd={onLoadEnd}
+          onMessage={onMessage}
           onError={() => {
             setOffline(true);
             SplashScreen.hideAsync().catch(() => {});

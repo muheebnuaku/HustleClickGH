@@ -12,13 +12,18 @@
       "bundleIdentifier": "com.hustleclickgh.app",
       "buildNumber": "1",
       "supportsTablet": false,
-      "config": { "usesNonExemptEncryption": false },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSCameraUsageDescription": "HustleClickGH uses your camera for photo and video tasks you choose to take part in.",
         "NSMicrophoneUsageDescription": "HustleClickGH uses your microphone to record voice tasks and for calls with the team.",
         "NSPhotoLibraryUsageDescription": "HustleClickGH lets you pick photos or files to upload, such as payment receipts.",
         "NSLocationWhenInUseUsageDescription": "HustleClickGH uses your location to show tasks available in your area.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
       }
     },
     "android": {
@@ -49,7 +54,13 @@
           "backgroundColor": "#00112d"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#00112d"
+        }
+      ]
     ]
   }
 }

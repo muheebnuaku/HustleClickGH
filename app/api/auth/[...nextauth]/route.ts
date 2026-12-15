@@ -8,6 +8,7 @@ import { getRegistrationSettings } from "@/lib/registration";
 import { logActivity } from "@/lib/activity-log";
 import { CONSENT_VERSION } from "@/lib/legal";
 import { verifyAuthToken } from "@/lib/webauthn";
+import { verifyHandoffCode } from "@/lib/app-handoff";
 
 // Helper to generate unique USER + 4-digit ID
 async function generateUserId(): Promise<string> {
@@ -150,6 +151,40 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+    // Phone-app hand-off: Google sign-in ran in the phone's browser (Google
+    // blocks it inside WebViews); the app proves it started that sign-in with
+    // the PKCE-style verifier. See lib/app-handoff.ts.
+    CredentialsProvider({
+      id: "app-handoff",
+      name: "App sign-in",
+      credentials: { code: { label: "Code", type: "text" }, verifier: { label: "Verifier", type: "text" } },
+      async authorize(credentials) {
+        const userDbId = verifyHandoffCode(credentials?.code ?? "", credentials?.verifier ?? "");
+        if (!userDbId) throw new Error("App sign-in expired. Please try again.");
+
+        const user = await prisma.user.findUnique({ where: { id: userDbId } });
+        if (!user) throw new Error("User not found");
+        if (user.status !== "active") throw new Error("Account suspended");
+
+        await logActivity({
+          type: "login",
+          userId: user.id,
+          userName: user.fullName,
+          severity: "success",
+          metadata: { userId: user.userId, role: user.role, method: "app-handoff" },
+        });
+
+        return {
+          id: user.id,
+          userId: user.userId,
+          name: user.fullName,
+          email: user.email,
+          role: user.role,
+          profileCompleted: user.profileCompleted,
+          consentAccepted: user.consentVersion === CONSENT_VERSION,
+        };
+      },
+    }),
   ],
   callbacks: {
     async signIn({ user, account }) {
@@ -228,7 +263,7 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user, account, trigger }) {
       if (user) {
         // For credentials / biometric login (all fields returned by authorize)
-        if (!account || account.provider === "credentials" || account.provider === "webauthn") {
+        if (!account || account.provider === "credentials" || account.provider === "webauthn" || account.provider === "app-handoff") {
           token.id = user.id;
           token.userId = user.userId;
           token.role = user.role;
