@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
       { source: "/my-surveys/:path*", destination: "/dashboard", permanent: false },
     ];
   },
+  // Android app ownership proof (see app/api/assetlinks/route.ts).
+  async rewrites() {
+    return [{ source: "/.well-known/assetlinks.json", destination: "/api/assetlinks" }];
+  },
   turbopack: {
     root: path.resolve(__dirname),
   },

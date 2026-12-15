@@ -4,6 +4,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { FastNav } from "@/components/fast-nav";
 import { CallNotificationBanner } from "@/components/CallNotificationBanner";
 import { MessageNotificationBanner } from "@/components/MessageNotificationBanner";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { SITE_CONFIG } from "@/lib/constants";
 import "./globals.css";
 
@@ -47,6 +48,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#00112d",
 };
 
 export default function RootLayout({
@@ -64,6 +66,7 @@ export default function RootLayout({
           {children}
           <CallNotificationBanner />
           <MessageNotificationBanner />
+          <ServiceWorkerRegister />
         </AuthProvider>
       </body>
     </html>

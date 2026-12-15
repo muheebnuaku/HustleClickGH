@@ -1,11 +1,30 @@
 /* HustleClickGH service worker — handles Web Push notifications. */
 
-self.addEventListener("install", () => {
+// Offline screen for the installed app: page loads that fail (no network) show
+// /offline.html. Nothing else is cached, so pages are never served stale.
+const OFFLINE_CACHE = "hc-offline-v1";
+const OFFLINE_URL = "/offline.html";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(OFFLINE_CACHE).then((c) => c.addAll([OFFLINE_URL, "/icons/icon-192.png"])).catch(() => {})
+  );
   self.skipWaiting();
 });
 
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(OFFLINE_URL).then((r) => r || Response.error()))
+  );
+});
+
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("hc-offline-") && k !== OFFLINE_CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("push", (event) => {
