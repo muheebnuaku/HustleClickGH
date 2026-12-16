@@ -14,10 +14,10 @@ function toHex(bytes: Uint8Array): string {
 }
 
 /**
- * Runs Google sign-in in the system browser. Returns the URL the WebView
- * should open to finish signing in, or null if the user cancelled.
+ * Runs Google sign-in in the system browser. Returns the one-time code and
+ * the verifier to finish with signInWithHandoff, or null if cancelled.
  */
-export async function googleSignIn(site: string): Promise<string | null> {
+export async function googleSignIn(site: string): Promise<{ code: string; verifier: string } | null> {
   const verifier = toHex(Crypto.getRandomBytes(32)); // 64 chars, never leaves the app until step 3
   const b64 = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
     encoding: Crypto.CryptoEncoding.BASE64,
@@ -32,6 +32,5 @@ export async function googleSignIn(site: string): Promise<string | null> {
 
   const match = /[?&]code=([^&#]+)/.exec(result.url);
   if (!match) return null;
-  const code = decodeURIComponent(match[1]);
-  return `${site}/app-login/complete?code=${encodeURIComponent(code)}&verifier=${verifier}`;
+  return { code: decodeURIComponent(match[1]), verifier };
 }

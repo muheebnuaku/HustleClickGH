@@ -11,8 +11,8 @@ import crypto from "crypto";
  *     to /app-login in the system browser.
  *  2. After Google sign-in, /api/app/handoff signs {user, challenge, expiry}
  *     and redirects to hustleclickgh://auth?code=...
- *  3. The app opens /app-login/complete?code=...&verifier=... in its WebView,
- *     which signs in with the "app-handoff" provider.
+ *  3. The app posts code + verifier to /api/auth/callback/app-handoff
+ *     (NextAuth "app-handoff" provider); the cookie lands in the phone.
  *
  * A stolen code is useless without the verifier, which never leaves the app
  * (same idea as OAuth PKCE). Codes expire after 2 minutes. The HMAC uses its
